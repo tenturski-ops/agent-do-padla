@@ -1,0 +1,49 @@
+name: Agent do Padla – Mana Padel
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: padel-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: padel-state-${{ github.run_id }}
+          restore-keys: padel-state-
+
+      - name: Check courts
+        env:
+          TARGET_DATE: ${{ vars.TARGET_DATE }}
+          WINDOW_START: ${{ vars.WINDOW_START }}
+          WINDOW_END: ${{ vars.WINDOW_END }}
+          DURATION_MIN: ${{ vars.DURATION_MIN }}
+          COURTS: ${{ vars.COURTS }}
+          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python check_courts.py
+
+      - name: Save state
+        if: always() && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: padel-state-${{ github.run_id }}
